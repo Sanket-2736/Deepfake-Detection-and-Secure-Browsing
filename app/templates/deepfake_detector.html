@@ -1,0 +1,276 @@
+{% extends "base.html" %}
+
+{% block title %}Deepfake Detector - DeepSecure{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="card mb-4">
+        <div class="card-header">
+            <h3><i class="bi bi-camera-video"></i> Deepfake Detection</h3>
+        </div>
+        <div class="card-body">
+            <div class="file-upload-area" id="uploadArea">
+                <i class="bi bi-cloud-upload" style="font-size: 3rem; color: var(--primary-color);"></i>
+                <h4 class="mt-3">Upload Image or Video</h4>
+                <p class="text-secondary">Supported formats: PNG, JPG, JPEG, GIF, MP4, AVI, MOV, MKV</p>
+                <input type="file" id="fileInput" accept="image/*,video/*" style="display: none;">
+                <button class="btn btn-primary mt-3" onclick="document.getElementById('fileInput').click()">
+                    <i class="bi bi-upload"></i> Choose File
+                </button>
+            </div>
+            
+            <div id="progressSection" style="display: none;" class="mt-4">
+                <div class="alert alert-info">
+                    <div class="d-flex align-items-center">
+                        <div class="spinner-border spinner-border-sm me-2" role="status"></div>
+                        <span id="progressMessage">Processing...</span>
+                    </div>
+                </div>
+                <div class="progress mt-2">
+                    <div class="progress-bar progress-bar-striped progress-bar-animated" id="progressBar" style="width: 100%"></div>
+                </div>
+            </div>
+            
+            <div id="resultSection" style="display: none;" class="mt-4">
+                <div class="card">
+                    <div class="card-header">
+                        <h5><i class="bi bi-graph-up"></i> Detection Results</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="confidence-display mb-4">
+                            <div class="text-center">
+                                <h2 id="resultLabel" class="mb-2"></h2>
+                                <div class="d-flex justify-content-around mt-3">
+                                    <div>
+                                        <h5 class="text-success">Real</h5>
+                                        <h3 id="confidenceReal" class="text-success">0%</h3>
+                                    </div>
+                                    <div>
+                                        <h5 class="text-danger">Fake</h5>
+                                        <h3 id="confidenceFake" class="text-danger">0%</h3>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="progress mb-3" style="height: 30px;">
+                            <div class="progress-bar bg-success" id="realBar" style="width: 50%">Real</div>
+                            <div class="progress-bar bg-danger" id="fakeBar" style="width: 50%">Fake</div>
+                        </div>
+                        
+                        <div class="mt-3">
+                            <p><strong>File:</strong> <span id="resultFilename"></span></p>
+                            <p><strong>Processing Time:</strong> <span id="processingTime"></span>s</p>
+                            <p><strong>Type:</strong> <span id="fileType"></span></p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="card">
+        <div class="card-header">
+            <h4><i class="bi bi-clock-history"></i> Detection History</h4>
+        </div>
+        <div class="card-body">
+            <div id="historyContainer">
+                <p class="text-center text-secondary">Loading history...</p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+// Check authentication
+if (!deepsecure.requireAuth()) {
+    // Redirect handled by requireAuth
+}
+
+let selectedFile = null;
+
+// File upload handling
+const uploadArea = document.getElementById('uploadArea');
+const fileInput = document.getElementById('fileInput');
+
+uploadArea.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    uploadArea.classList.add('dragover');
+});
+
+uploadArea.addEventListener('dragleave', () => {
+    uploadArea.classList.remove('dragover');
+});
+
+uploadArea.addEventListener('drop', (e) => {
+    e.preventDefault();
+    uploadArea.classList.remove('dragover');
+    const files = e.dataTransfer.files;
+    if (files.length > 0) {
+        fileInput.files = files;
+        handleFileSelect(files[0]);
+    }
+});
+
+fileInput.addEventListener('change', (e) => {
+    if (e.target.files.length > 0) {
+        handleFileSelect(e.target.files[0]);
+    }
+});
+
+function handleFileSelect(file) {
+    selectedFile = file;
+    uploadArea.innerHTML = `
+        <i class="bi bi-file-earmark" style="font-size: 3rem; color: var(--primary-color);"></i>
+        <h5 class="mt-3">${file.name}</h5>
+        <p class="text-secondary">${(file.size / 1024 / 1024).toFixed(2)} MB</p>
+        <button class="btn btn-primary mt-3" onclick="uploadFile()">
+            <i class="bi bi-send"></i> Analyze File
+        </button>
+        <button class="btn btn-secondary mt-2" onclick="resetUpload()">
+            <i class="bi bi-x-circle"></i> Cancel
+        </button>
+    `;
+}
+
+function resetUpload() {
+    fileInput.value = '';
+    selectedFile = null;
+    uploadArea.innerHTML = `
+        <i class="bi bi-cloud-upload" style="font-size: 3rem; color: var(--primary-color);"></i>
+        <h4 class="mt-3">Upload Image or Video</h4>
+        <p class="text-secondary">Supported formats: PNG, JPG, JPEG, GIF, MP4, AVI, MOV, MKV</p>
+        <input type="file" id="fileInput" accept="image/*,video/*" style="display: none;">
+        <button class="btn btn-primary mt-3" onclick="document.getElementById('fileInput').click()">
+            <i class="bi bi-upload"></i> Choose File
+        </button>
+    `;
+    document.getElementById('resultSection').style.display = 'none';
+}
+
+async function uploadFile() {
+    if (!selectedFile) return;
+    
+    const formData = new FormData();
+    formData.append('file', selectedFile);
+    
+    document.getElementById('progressSection').style.display = 'block';
+    document.getElementById('resultSection').style.display = 'none';
+    
+    try {
+        const token = deepsecure.getToken();
+        const response = await fetch('/api/deepfake/detect', {
+            method: 'POST',
+            headers: {
+                'Authorization': `Bearer ${token}`
+            },
+            body: formData
+        });
+        
+        const data = await response.json();
+        
+        if (response.ok) {
+            displayResults(data.detection, data.result);
+            loadHistory();
+        } else {
+            deepsecure.showNotification(data.error || 'Detection failed', 'danger');
+        }
+    } catch (error) {
+        deepsecure.showNotification('Error: ' + error.message, 'danger');
+    } finally {
+        document.getElementById('progressSection').style.display = 'none';
+    }
+}
+
+function displayResults(detection, result) {
+    const isDeepfake = detection.is_deepfake;
+    const confidenceReal = detection.confidence_real;
+    const confidenceFake = detection.confidence_fake;
+    
+    document.getElementById('resultLabel').textContent = isDeepfake ? '⚠️ DEEPFAKE DETECTED' : '✓ Authentic Media';
+    document.getElementById('resultLabel').className = isDeepfake ? 'text-danger' : 'text-success';
+    
+    document.getElementById('confidenceReal').textContent = deepsecure.formatPercent(confidenceReal);
+    document.getElementById('confidenceFake').textContent = deepsecure.formatPercent(confidenceFake);
+    
+    const realPercent = confidenceReal * 100;
+    const fakePercent = confidenceFake * 100;
+    
+    document.getElementById('realBar').style.width = realPercent + '%';
+    document.getElementById('fakeBar').style.width = fakePercent + '%';
+    document.getElementById('realBar').textContent = `Real ${realPercent.toFixed(1)}%`;
+    document.getElementById('fakeBar').textContent = `Fake ${fakePercent.toFixed(1)}%`;
+    
+    document.getElementById('resultFilename').textContent = detection.filename;
+    document.getElementById('processingTime').textContent = detection.processing_time.toFixed(2);
+    document.getElementById('fileType').textContent = detection.file_type.toUpperCase();
+    
+    document.getElementById('resultSection').style.display = 'block';
+    
+    if (isDeepfake) {
+        deepsecure.showNotification(`Deepfake detected with ${deepsecure.formatPercent(confidenceFake)} confidence!`, 'danger');
+    }
+}
+
+window.handleDetectionProgress = function(data) {
+    const progressMessage = document.getElementById('progressMessage');
+    if (progressMessage) {
+        progressMessage.textContent = data.message;
+    }
+    
+    if (data.status === 'completed' || data.status === 'error') {
+        document.getElementById('progressSection').style.display = 'none';
+    }
+};
+
+async function loadHistory() {
+    try {
+        const data = await deepsecure.apiRequest('/api/deepfake/history');
+        const container = document.getElementById('historyContainer');
+        
+        if (data.detections.length === 0) {
+            container.innerHTML = '<p class="text-center text-secondary">No detection history yet.</p>';
+            return;
+        }
+        
+        const table = `
+            <div class="table-responsive">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>File</th>
+                            <th>Type</th>
+                            <th>Real</th>
+                            <th>Fake</th>
+                            <th>Result</th>
+                            <th>Date</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${data.detections.map(d => `
+                            <tr>
+                                <td>${d.filename}</td>
+                                <td><span class="badge bg-secondary">${d.file_type}</span></td>
+                                <td>${deepsecure.formatPercent(d.confidence_real)}</td>
+                                <td>${deepsecure.formatPercent(d.confidence_fake)}</td>
+                                <td>${d.is_deepfake ? '<span class="badge bg-danger">Deepfake</span>' : '<span class="badge bg-success">Real</span>'}</td>
+                                <td>${deepsecure.formatDate(d.created_at)}</td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            </div>
+        `;
+        container.innerHTML = table;
+    } catch (error) {
+        document.getElementById('historyContainer').innerHTML = '<p class="text-danger">Error loading history</p>';
+    }
+}
+
+// Load history on page load
+loadHistory();
+</script>
+{% endblock %}
+

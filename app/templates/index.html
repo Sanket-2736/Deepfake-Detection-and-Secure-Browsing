@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+
+{% block title %}Home - DeepSecure{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="hero">
+        <h1><i class="bi bi-shield-check"></i> DeepSecure</h1>
+        <p>Advanced Deepfake Detection & Secure Searching Platform</p>
+        <div class="mt-4">
+            <a href="/deepfake-detector" class="btn btn-primary btn-lg me-3">
+                <i class="bi bi-camera-video"></i> Detect Deepfakes
+            </a>
+            <a href="/secure-browser" class="btn btn-secondary btn-lg">
+                <i class="bi bi-browser-chrome"></i> Secure Browser
+            </a>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-md-4 mb-4">
+            <div class="card stat-card">
+                <div class="card-body">
+                    <i class="bi bi-camera-video" style="font-size: 3rem; color: var(--primary-color);"></i>
+                    <h3 class="mt-3">Deepfake Detection</h3>
+                    <p class="text-secondary">Upload images or videos to detect AI-generated deepfakes using advanced CNN models</p>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-4 mb-4">
+            <div class="card stat-card">
+                <div class="card-body">
+                    <i class="bi bi-browser-chrome" style="font-size: 3rem; color: var(--secondary-color);"></i>
+                    <h3 class="mt-3">Secure Browsing</h3>
+                    <p class="text-secondary">Browse suspicious websites safely in isolated Docker containers with real-time threat analysis</p>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-4 mb-4">
+            <div class="card stat-card">
+                <div class="card-body">
+                    <i class="bi bi-graph-up" style="font-size: 3rem; color: var(--warning-color);"></i>
+                    <h3 class="mt-3">Real-Time Monitoring</h3>
+                    <p class="text-secondary">Monitor threats and alerts in real-time with comprehensive analytics and reporting</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row mt-5">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header">
+                    <h4><i class="bi bi-info-circle"></i> Features</h4>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <h5><i class="bi bi-check-circle text-success"></i> Deepfake Detection</h5>
+                            <ul>
+                                <li>Supports images (PNG, JPG, JPEG, GIF) and videos (MP4, AVI, MOV, MKV)</li>
+                                <li>CNN-based deep learning model for accurate detection</li>
+                                <li>Real-time confidence scores and visual feedback</li>
+                                <li>Comprehensive detection history and analytics</li>
+                            </ul>
+                        </div>
+                        <div class="col-md-6">
+                            <h5><i class="bi bi-check-circle text-success"></i> Secure Browsing</h5>
+                            <ul>
+                                <li>Dockerized browser containers for isolated sessions</li>
+                                <li>Automatic URL analysis for malware and threats</li>
+                                <li>Real-time threat level assessment</li>
+                                <li>Secure browsing history and logging</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+

@@ -1,0 +1,489 @@
+{% extends "base.html" %}
+
+{% block title %}Admin Dashboard - DeepSecure{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="hero mb-5">
+        <h1><i class="bi bi-speedometer2"></i> Admin Dashboard</h1>
+        <p>Monitor and manage DeepSecure platform</p>
+    </div>
+
+    <!-- Stats Cards -->
+    <div class="row mb-4" id="statsCards">
+        <div class="col-md-3 mb-3">
+            <div class="card stat-card">
+                <div class="card-body">
+                    <i class="bi bi-graph-up-arrow" style="font-size: 2rem; color: var(--primary-color);"></i>
+                    <div class="stat-value" id="totalDetections">-</div>
+                    <div class="stat-label">Total Detections</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 mb-3">
+            <div class="card stat-card">
+                <div class="card-body">
+                    <i class="bi bi-exclamation-triangle" style="font-size: 2rem; color: var(--danger-color);"></i>
+                    <div class="stat-value" id="deepfakesDetected">-</div>
+                    <div class="stat-label">Deepfakes Detected</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 mb-3">
+            <div class="card stat-card">
+                <div class="card-body">
+                    <i class="bi bi-browser-chrome" style="font-size: 2rem; color: var(--secondary-color);"></i>
+                    <div class="stat-value" id="browserSessions">-</div>
+                    <div class="stat-label">Browser Sessions</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 mb-3">
+            <div class="card stat-card">
+                <div class="card-body">
+                    <i class="bi bi-bell" style="font-size: 2rem; color: var(--warning-color);"></i>
+                    <div class="stat-value" id="unreadAlerts">-</div>
+                    <div class="stat-label">Unread Alerts</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Charts -->
+    <div class="row mb-4">
+        <div class="col-md-6 mb-3">
+            <div class="card">
+                <div class="card-header">
+                    <h5><i class="bi bi-bar-chart"></i> Detections Over Time</h5>
+                </div>
+                <div class="card-body">
+                    <canvas id="detectionsChart"></canvas>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6 mb-3">
+            <div class="card">
+                <div class="card-header">
+                    <h5><i class="bi bi-pie-chart"></i> Threat Distribution</h5>
+                </div>
+                <div class="card-body">
+                    <canvas id="threatChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Alerts -->
+    <div class="card mb-4">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <h5><i class="bi bi-bell"></i> Recent Alerts</h5>
+            <button class="btn btn-sm btn-secondary" onclick="refreshAlerts()">
+                <i class="bi bi-arrow-clockwise"></i> Refresh
+            </button>
+        </div>
+        <div class="card-body">
+            <div id="alertsContainer">
+                <p class="text-center text-secondary">Loading alerts...</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tabs for different sections -->
+    <ul class="nav nav-tabs mb-3" role="tablist">
+        <li class="nav-item">
+            <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#detections-tab">Detections</button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link" data-bs-toggle="tab" data-bs-target="#browser-logs-tab">Browser Logs</button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link" data-bs-toggle="tab" data-bs-target="#users-tab">Users</button>
+        </li>
+    </ul>
+
+    <div class="tab-content">
+        <!-- Detections Tab -->
+        <div class="tab-pane fade show active" id="detections-tab">
+            <div class="card">
+                <div class="card-header">
+                    <h5><i class="bi bi-camera-video"></i> All Detections</h5>
+                </div>
+                <div class="card-body">
+                    <div id="detectionsContainer">
+                        <p class="text-center text-secondary">Loading detections...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Browser Logs Tab -->
+        <div class="tab-pane fade" id="browser-logs-tab">
+            <div class="card">
+                <div class="card-header">
+                    <h5><i class="bi bi-browser-chrome"></i> Browser Logs</h5>
+                </div>
+                <div class="card-body">
+                    <div id="browserLogsContainer">
+                        <p class="text-center text-secondary">Loading logs...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Users Tab -->
+        <div class="tab-pane fade" id="users-tab">
+            <div class="card">
+                <div class="card-header">
+                    <h5><i class="bi bi-people"></i> Users</h5>
+                </div>
+                <div class="card-body">
+                    <div id="usersContainer">
+                        <p class="text-center text-secondary">Loading users...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+// Check authentication and admin status
+if (!deepsecure.requireAuth()) {
+    // Redirect handled
+}
+
+const user = deepsecure.getUser();
+if (!user || !user.is_admin) {
+    window.location.href = '/';
+}
+
+let detectionsChart = null;
+let threatChart = null;
+
+async function loadStats() {
+    try {
+        const data = await deepsecure.apiRequest('/api/admin/stats');
+        
+        document.getElementById('totalDetections').textContent = data.deepfake_stats.total_detections;
+        document.getElementById('deepfakesDetected').textContent = data.deepfake_stats.deepfakes_detected;
+        document.getElementById('browserSessions').textContent = data.browser_stats.total_sessions;
+        document.getElementById('unreadAlerts').textContent = data.alert_stats.unread_alerts;
+        
+        // Update charts
+        updateDetectionsChart(data.deepfake_stats.detections_by_day);
+        updateThreatChart(data);
+    } catch (error) {
+        console.error('Error loading stats:', error);
+    }
+}
+
+function updateDetectionsChart(dataByDay) {
+    const ctx = document.getElementById('detectionsChart');
+    const days = Object.keys(dataByDay).sort();
+    const counts = days.map(day => dataByDay[day] || 0);
+    
+    if (detectionsChart) {
+        detectionsChart.destroy();
+    }
+    
+    detectionsChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: days,
+            datasets: [{
+                label: 'Detections',
+                data: counts,
+                borderColor: 'rgb(0, 255, 136)',
+                backgroundColor: 'rgba(0, 255, 136, 0.1)',
+                tension: 0.4
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: {
+                legend: {
+                    display: false
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    ticks: {
+                        color: '#a0aec0'
+                    },
+                    grid: {
+                        color: '#1e293b'
+                    }
+                },
+                x: {
+                    ticks: {
+                        color: '#a0aec0'
+                    },
+                    grid: {
+                        color: '#1e293b'
+                    }
+                }
+            }
+        }
+    });
+}
+
+function updateThreatChart(data) {
+    const ctx = document.getElementById('threatChart');
+    
+    if (threatChart) {
+        threatChart.destroy();
+    }
+    
+    const safe = data.browser_stats.total_sessions - data.browser_stats.suspicious_urls;
+    const suspicious = data.browser_stats.suspicious_urls;
+    
+    threatChart = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+            labels: ['Safe', 'Suspicious'],
+            datasets: [{
+                data: [safe, suspicious],
+                backgroundColor: [
+                    'rgb(0, 255, 136)',
+                    'rgb(255, 190, 11)'
+                ]
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: {
+                legend: {
+                    position: 'bottom',
+                    labels: {
+                        color: '#a0aec0'
+                    }
+                }
+            }
+        }
+    });
+}
+
+async function loadAlerts() {
+    try {
+        const data = await deepsecure.apiRequest('/api/admin/alerts?limit=20');
+        const container = document.getElementById('alertsContainer');
+        
+        if (data.alerts.length === 0) {
+            container.innerHTML = '<p class="text-center text-secondary">No alerts yet.</p>';
+            return;
+        }
+        
+        const alertsHtml = data.alerts.map(alert => {
+            const severityClass = alert.severity === 'critical' ? 'danger' : 
+                                 alert.severity === 'high' ? 'warning' : 'info';
+            return `
+                <div class="alert alert-${severityClass} alert-dismissible">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <strong>${alert.alert_type.toUpperCase()}</strong> - ${alert.message}
+                            <br><small class="text-muted">User: ${alert.username} | ${deepsecure.formatDate(alert.created_at)}</small>
+                        </div>
+                        ${!alert.is_read ? `<button class="btn btn-sm btn-outline-light" onclick="markAlertRead(${alert.id})">Mark Read</button>` : ''}
+                    </div>
+                </div>
+            `;
+        }).join('');
+        
+        container.innerHTML = alertsHtml;
+    } catch (error) {
+        document.getElementById('alertsContainer').innerHTML = '<p class="text-danger">Error loading alerts</p>';
+    }
+}
+
+async function markAlertRead(alertId) {
+    try {
+        await deepsecure.apiRequest(`/api/admin/alerts/${alertId}/read`, {
+            method: 'POST'
+        });
+        loadAlerts();
+        loadStats();
+    } catch (error) {
+        deepsecure.showNotification('Error marking alert as read', 'danger');
+    }
+}
+
+async function loadDetections() {
+    try {
+        const data = await deepsecure.apiRequest('/api/admin/detections?limit=50');
+        const container = document.getElementById('detectionsContainer');
+        
+        if (data.detections.length === 0) {
+            container.innerHTML = '<p class="text-center text-secondary">No detections yet.</p>';
+            return;
+        }
+        
+        const table = `
+            <div class="table-responsive">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>User</th>
+                            <th>File</th>
+                            <th>Type</th>
+                            <th>Real</th>
+                            <th>Fake</th>
+                            <th>Result</th>
+                            <th>Date</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${data.detections.map(d => `
+                            <tr>
+                                <td>${d.username}</td>
+                                <td>${d.filename}</td>
+                                <td><span class="badge bg-secondary">${d.file_type}</span></td>
+                                <td>${deepsecure.formatPercent(d.confidence_real)}</td>
+                                <td>${deepsecure.formatPercent(d.confidence_fake)}</td>
+                                <td>${d.is_deepfake ? '<span class="badge bg-danger">Deepfake</span>' : '<span class="badge bg-success">Real</span>'}</td>
+                                <td>${deepsecure.formatDate(d.created_at)}</td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            </div>
+        `;
+        container.innerHTML = table;
+    } catch (error) {
+        document.getElementById('detectionsContainer').innerHTML = '<p class="text-danger">Error loading detections</p>';
+    }
+}
+
+async function loadBrowserLogs() {
+    try {
+        const data = await deepsecure.apiRequest('/api/admin/browser-logs?limit=50');
+        const container = document.getElementById('browserLogsContainer');
+        
+        if (data.logs.length === 0) {
+            container.innerHTML = '<p class="text-center text-secondary">No browser logs yet.</p>';
+            return;
+        }
+        
+        const table = `
+            <div class="table-responsive">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>User</th>
+                            <th>URL</th>
+                            <th>Threat Level</th>
+                            <th>Status</th>
+                            <th>Malware</th>
+                            <th>Date</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${data.logs.map(log => `
+                            <tr>
+                                <td>${log.username}</td>
+                                <td><a href="${log.url}" target="_blank" class="text-primary">${log.url.substring(0, 50)}...</a></td>
+                                <td>
+                                    ${log.threat_level === 'dangerous' ? '<span class="badge bg-danger">Dangerous</span>' : 
+                                      log.threat_level === 'suspicious' ? '<span class="badge bg-warning">Suspicious</span>' : 
+                                      '<span class="badge bg-success">Safe</span>'}
+                                </td>
+                                <td><span class="badge bg-secondary">${log.status}</span></td>
+                                <td>${log.malware_detected ? '<span class="badge bg-danger">Yes</span>' : '<span class="badge bg-success">No</span>'}</td>
+                                <td>${deepsecure.formatDate(log.started_at)}</td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            </div>
+        `;
+        container.innerHTML = table;
+    } catch (error) {
+        document.getElementById('browserLogsContainer').innerHTML = '<p class="text-danger">Error loading browser logs</p>';
+    }
+}
+
+async function loadUsers() {
+    try {
+        const data = await deepsecure.apiRequest('/api/admin/users');
+        const container = document.getElementById('usersContainer');
+        
+        if (data.users.length === 0) {
+            container.innerHTML = '<p class="text-center text-secondary">No users yet.</p>';
+            return;
+        }
+        
+        const table = `
+            <div class="table-responsive">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Username</th>
+                            <th>Email</th>
+                            <th>Role</th>
+                            <th>Created</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${data.users.map(u => `
+                            <tr>
+                                <td>${u.id}</td>
+                                <td>${u.username}</td>
+                                <td>${u.email}</td>
+                                <td>${u.is_admin ? '<span class="badge bg-warning">Admin</span>' : '<span class="badge bg-secondary">User</span>'}</td>
+                                <td>${deepsecure.formatDate(u.created_at)}</td>
+                                <td>
+                                    ${!u.is_admin ? `<button class="btn btn-sm btn-danger" onclick="disableUser(${u.id})">Disable</button>` : ''}
+                                </td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            </div>
+        `;
+        container.innerHTML = table;
+    } catch (error) {
+        document.getElementById('usersContainer').innerHTML = '<p class="text-danger">Error loading users</p>';
+    }
+}
+
+async function disableUser(userId) {
+    if (!confirm('Are you sure you want to disable this user?')) return;
+    
+    try {
+        await deepsecure.apiRequest(`/api/admin/users/${userId}/disable`, {
+            method: 'POST'
+        });
+        deepsecure.showNotification('User disabled successfully', 'success');
+        loadUsers();
+    } catch (error) {
+        deepsecure.showNotification('Error disabling user', 'danger');
+    }
+}
+
+function refreshAlerts() {
+    loadAlerts();
+    loadStats();
+}
+
+window.handleNewAlert = function(data) {
+    loadAlerts();
+    loadStats();
+    deepsecure.showNotification(`New Alert: ${data.message}`, data.severity === 'critical' ? 'danger' : 'warning');
+};
+
+// Load all data on page load
+loadStats();
+loadAlerts();
+loadDetections();
+loadBrowserLogs();
+loadUsers();
+
+// Refresh stats every 30 seconds
+setInterval(loadStats, 30000);
+</script>
+{% endblock %}
+
